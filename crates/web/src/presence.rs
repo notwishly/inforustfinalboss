@@ -192,7 +192,7 @@ fn render(d: &JsValue) {
     }
     let acts = ga(d, "activities");
     if CONFIG.sync_discord {
-        let custom = acts.iter().find(|x| gn(x, "type") == 4);
+        let custom = acts.iter().find(|x| gn(x, "type") == 4.0);
         let txt = custom.map(|c| {
             let em = g(c, "emoji");
             let e = if !gs(&em, "name").is_empty() && g(&em, "id").is_undefined() { format!("{} ", gs(&em, "name")) } else { String::new() };

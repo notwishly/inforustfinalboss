@@ -1,4 +1,5 @@
 //! wishly — phần động của trang (Rust → WebAssembly). Nội dung tĩnh do crate `gen` sinh sẵn trong index.html.
+#![allow(deprecated)] // set_fill_style: bản web-sys ghim chưa có set_fill_style_str
 mod banner;
 mod dom;
 mod glow;

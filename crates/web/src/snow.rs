@@ -40,15 +40,17 @@ fn spawn(it: &mut Item, w: f64, k: f64) {
     let m = margin(it.rad);
     let (lo, hi) = (m, w - m);
     if hi - lo < 8.0 { return; }
-    let (mut x, mut h0, mut n) = (0.0, 0.0, 0);
+    let mut n = 0;
+    let mut x;
+    let h;
     loop {
         let rf = if !it.clumps.is_empty() && rnd() < 0.55 { Some(((rnd() * it.clumps.len() as f64) as usize).min(it.clumps.len() - 1)) } else { None };
         x = match rf { Some(i) => it.clumps[i].x + (rnd() * 2.0 - 1.0) * it.clumps[i].rx * 0.9, None => lo + rnd() * (hi - lo) };
-        h0 = h_at(it, x);
+        let h0 = h_at(it, x);
         n += 1;
-        if !(h0 > it.max_h * 0.9 && n < 4) { break; }
+        if !(h0 > it.max_h * 0.9 && n < 4) { h = h0; break; }
     }
-    let ry = it.max_h.min((it.max_h * (0.35 + rnd() * 0.4)).max(h0 * (1.1 + rnd() * 0.3)));
+    let ry = it.max_h.min((it.max_h * (0.35 + rnd() * 0.4)).max(h * (1.1 + rnd() * 0.3)));
     let rx = (ry * (2.1 + rnd() * 1.3)).min((hi - lo) / 2.0);
     let cx = (hi - rx).min(x).max(lo + rx);
     it.clumps.push(Clump { x: cx, rx, ry, k, g: 1.0 / (0.8 + rnd() * 0.8), dying: false, mt: 0.0, ph: rnd() * 6.28, wf: 0.02 + rnd() * 0.035 });
