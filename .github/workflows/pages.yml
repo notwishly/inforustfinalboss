@@ -1,0 +1,51 @@
+name: Build & deploy (GitHub Pages)
+on:
+  push: { branches: [main] }
+  workflow_dispatch: {}
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: "1.84.0", targets: wasm32-unknown-unknown }
+      - uses: Swatinem/rust-cache@v2
+      - name: wasm-bindgen-cli (phải khớp phiên bản crate = 0.2.100)
+        uses: actions/cache@v4
+        id: wbg
+        with: { path: ~/.cargo/bin/wasm-bindgen, key: wbg-0.2.100-rust1.84 }
+      - if: steps.wbg.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version 0.2.100 --locked
+      - name: binaryen (wasm-opt)
+        run: |
+          curl -sL https://github.com/WebAssembly/binaryen/releases/download/version_119/binaryen-version_119-x86_64-linux.tar.gz | tar xz
+          echo "$PWD/binaryen-version_119/bin" >> "$GITHUB_PATH"
+      - name: Sinh HTML tĩnh
+        run: cargo run -p gen --release -- dist
+      - name: Biên dịch WASM
+        run: |
+          cargo build -p site --release --target wasm32-unknown-unknown
+          wasm-bindgen --target web --no-typescript --out-dir dist/pkg --out-name site target/wasm32-unknown-unknown/release/site.wasm
+          wasm-opt -Oz -all dist/pkg/site_bg.wasm -o dist/pkg/site_bg.opt.wasm && mv dist/pkg/site_bg.opt.wasm dist/pkg/site_bg.wasm || echo "wasm-opt bỏ qua"
+          ls -la dist dist/pkg
+      - name: Giả lập máy yếu (2 core, CPU ×4) — đo, không chặn deploy
+        continue-on-error: true
+        run: |
+          cd tools && npm i --no-audit --no-fund && npx playwright install --with-deps chromium && cd ..
+          for c in 4 6; do node tools/bench.cjs --dir dist --label "rust-cpu$c" --cpu $c --cores 2 --mem 2 --json bench-cpu$c.json; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bench, path: "bench-*.json", if-no-files-found: ignore }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
