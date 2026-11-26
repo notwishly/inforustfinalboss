@@ -1,0 +1,4 @@
+[toolchain]
+channel = "1.84.0"          # khớp wasm-bindgen 0.2.100 (xem README → "Phiên bản")
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

@@ -1,0 +1,22 @@
+// Tổng hợp thời gian main-thread theo loại sự kiện trong pha idle (dùng để tìm điểm nóng)
+const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), http = require('http');
+const dir = path.resolve(process.argv[2]), css = process.argv[3] || '', cpu = +(process.argv[4] || 4);
+const srv = http.createServer((q, r) => { let p = q.url.split('?')[0]; if (p.endsWith('/')) p += 'index.html'; const f = path.join(dir, p);
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.jpg': 'image/jpeg' }[path.extname(f)] || 'x' }); r.end(fs.readFileSync(f)); });
+(async () => { await new Promise(r => srv.listen(0, r)); const base = `http://127.0.0.1:${srv.address().port}/`;
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(([c, s, nr]) => { if (nr) window.requestAnimationFrame = () => 0; Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => c }); Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
+    if (s) document.addEventListener('DOMContentLoaded', () => { const e = document.createElement('style'); e.textContent = s; document.head.appendChild(e); }); }, [2, css, process.argv[5] === 'noraf']);
+  const page = await ctx.newPage(); await page.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+  const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
+  await page.goto(base); await page.waitForSelector('#open'); await page.waitForTimeout(1200); await page.click('#open'); await page.waitForTimeout(6500);
+  await b.startTracing(page, { categories: ['devtools.timeline', 'cc', 'disabled-by-default-devtools.timeline'] }); await page.waitForTimeout(4000);
+  const buf = await b.stopTracing(); const ev = JSON.parse(buf.toString()).traceEvents; const names = {};
+  ev.forEach(e => { if (e.name === 'thread_name') names[e.pid + ':' + e.tid] = e.args.name; });
+  const agg = {}, thr = {}; ev.forEach(e => { if (e.ph !== 'X' || !e.dur) return; const t = names[e.pid + ':' + e.tid] || '?';
+    if (t === 'CrRendererMain') { const k = e.name; (agg[k] = agg[k] || { n: 0, ms: 0 }); agg[k].n++; agg[k].ms += e.dur / 1000; } });
+  const top = ['RunTask', 'FunctionCall', 'UpdateLayoutTree', 'Layout', 'PrePaint', 'Paint', 'Layerize', 'Commit', 'HitTest', 'FireAnimationFrame', 'RunMicrotasks', 'ParseHTML', 'EvaluateScript', 'UpdateLayer'];
+  console.log('main-thread over 4s (ms, count):'); Object.entries(agg).filter(([k]) => top.includes(k)).sort((a, b) => b[1].ms - a[1].ms).forEach(([k, v]) => console.log(' ', k.padEnd(20), v.ms.toFixed(0).padStart(6), v.n));
+  const compo = {}; ev.forEach(e => { if (e.ph === 'X' && e.dur && /Raster|Rasteriz/.test(e.name)) { compo[e.name] = (compo[e.name] || 0) + e.dur / 1000; } });
+  console.log('raster-ish (all threads, ms):', Object.entries(compo).map(([k, v]) => k + '=' + v.toFixed(0)).join('  '));
+  await b.close(); srv.close(); })();

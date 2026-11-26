@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/config", "crates/gen", "crates/web"]
+
+[profile.release]
+opt-level = "s"      # nhỏ + nhanh; "z" nhỏ hơn nhưng vòng lặp snow/lens chậm hơn
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

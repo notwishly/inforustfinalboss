@@ -1,0 +1,25 @@
+[package]
+name = "site"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+config = { path = "../config" }
+wasm-bindgen = "=0.2.100"
+wasm-bindgen-futures = "=0.4.50"
+js-sys = "=0.3.77"
+
+[dependencies.web-sys]
+version = "=0.3.77"
+features = [
+  "Window", "Document", "Element", "HtmlElement", "Node", "NodeList", "EventTarget", "Event", "CssStyleDeclaration",
+  "DomTokenList", "AddEventListenerOptions", "Performance", "MediaQueryList", "Location", "Navigator",
+  "PointerEvent", "MouseEvent", "TouchEvent", "TouchList", "Touch", "MessageEvent", "CloseEvent",
+  "HtmlCanvasElement", "CanvasRenderingContext2d", "CanvasGradient", "ImageData", "HtmlImageElement",
+  "ResizeObserver", "IntersectionObserver", "IntersectionObserverEntry", "IntersectionObserverInit",
+  "DomRect", "WebSocket", "Response", "HtmlInputElement", "HtmlAudioElement", "HtmlMediaElement",
+  "Url", "RequestInit", "console", "HtmlCollection", "UrlSearchParams", "Storage", "HtmlHeadElement",
+]
